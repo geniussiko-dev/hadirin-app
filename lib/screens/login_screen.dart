@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'student_dashboard.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -84,9 +85,10 @@ class LoginScreen extends StatelessWidget {
                   height: 55,
                   child: ElevatedButton(
                     onPressed: () {
-                      // TODO: Navigasi ke Beranda Mahasiswa di langkah selanjutnya
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Mencoba masuk...')),
+                      // Navigasi ke Layar Beranda Mahasiswa
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(builder: (context) => const StudentDashboard()),
                       );
                     },
                     style: ElevatedButton.styleFrom(
