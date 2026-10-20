@@ -1,17 +1,35 @@
-# hadirin_app
+# HadirIn - Sistem Presensi Geolocation & Dynamic QR Code
 
-A new Flutter project.
+Proyek Akhir Pemrograman Perangkat Bergerak (PPB). HadirIn adalah aplikasi presensi mahasiswa berbasis lokasi (geofence) dan QR code dinamis untuk mencegah kecurangan (titip absen).
 
-## Getting Started
+## 👥 Anggota Kelompok & Peran
+* **Wulan Montolalu** (24208005) - Project Manager & QA
+* **Miraycel Suoth** (24208065) - UI/UX Designer
+* **Naftali Kalalo Aalung** (24208015) - Lead Flutter Developer
+* **Genius Siko** (24208009) - Flutter Developer & QA
 
-This project is a starting point for a Flutter application.
+## 🛠️ Teknologi Utama
+* **Platform:** Flutter (Mobile)
+* **State Management:** Riverpod
+* **Backend:** Firebase (Auth, Firestore, Cloud Functions) *(Akan diintegrasikan pada Sprint selanjutnya)*
+* **Desain UI/UX:** Meniru gaya "Elegant Employee Self Services"
 
-A few resources to get you started if this is your first Flutter project:
+## 🚀 Cara Menjalankan Proyek
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+1. Pastikan [Flutter SDK](https://docs.flutter.dev/get-started/install) sudah terpasang di perangkat Anda.
+2. *Clone* repository ini ke komputer Anda:
+   ```bash
+   git clone https://github.com/geniussiko-dev/hadirin-app.git
+   ```
+3. Masuk ke direktori proyek:
+   ```bash
+   cd hadirin-app
+   ```
+4. Unduh semua *dependencies*:
+   ```bash
+   flutter pub get
+   ```
+5. Jalankan aplikasi di emulator Android/iOS atau perangkat fisik:
+   ```bash
+   flutter run
+   ```
