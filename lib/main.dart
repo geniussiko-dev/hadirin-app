@@ -1,7 +1,17 @@
 import 'package:flutter/material.dart';
-import 'screens/login_screen.dart'; // Memanggil file login screen
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart'; // File hasil generate dari Langkah 2
+import 'screens/login_screen.dart'; // Sesuaikan path ini jika berbeda
 
-void main() {
+void main() async {
+  // 1. Wajib ditambahkan agar Flutter siap sebelum Firebase berjalan
+  WidgetsFlutterBinding.ensureInitialized(); 
+  
+  // 2. Inisialisasi Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  
   runApp(const MyApp());
 }
 
@@ -14,10 +24,8 @@ class MyApp extends StatelessWidget {
       title: 'HadirIn',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1E3A8A)),
-        useMaterial3: true,
+        primaryColor: const Color(0xFF1E3A8A),
       ),
-      // Jadikan LoginScreen sebagai halaman utama
       home: const LoginScreen(), 
     );
   }
