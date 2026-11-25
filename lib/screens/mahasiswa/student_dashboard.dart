@@ -1,102 +1,96 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../login_screen.dart';
-import 'qr_scanner_screen.dart'; 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../services/user_service.dart';
+import '../shared/app_drawer.dart';
+import 'mhs_home_tab.dart';
+import 'mhs_jadwal_tab.dart';
+import 'mhs_riwayat_tab.dart';
+import 'mhs_profil_tab.dart';
 
-class StudentDashboard extends StatelessWidget {
+class StudentDashboard extends StatefulWidget {
   const StudentDashboard({super.key});
 
   @override
+  State<StudentDashboard> createState() => _StudentDashboardState();
+}
+
+class _StudentDashboardState extends State<StudentDashboard> {
+  int _selectedIndex = 0;
+
+  final List<Widget> _pages = const [
+    MhsHomeTab(),
+    MhsJadwalTab(),
+    MhsRiwayatTab(),
+    MhsProfilTab(),
+  ];
+
+  final List<String> _titles = const [
+    'Dashboard',
+    'Jadwal Kuliah',
+    'Riwayat Absensi',
+    'Profil Mahasiswa',
+  ];
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1E3A8A),
-        title: const Text('Beranda Mahasiswa', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.white),
-            tooltip: 'Keluar',
-            onPressed: () async {
-              await FirebaseAuth.instance.signOut();
-              if (context.mounted) {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (context) => const LoginScreen()),
-                  (Route<dynamic> route) => false,
-                );
-              }
-            },
+    final String emailFallback = FirebaseAuth.instance.currentUser?.email?.split('@')[0].toUpperCase() ?? 'MAHASISWA';
+
+    return StreamBuilder<DocumentSnapshot>(
+      stream: UserService.streamProfilUser(),
+      builder: (context, snapshot) {
+        final dataUser = snapshot.data?.data() as Map<String, dynamic>?;
+        final String namaUser = (dataUser?['nama'] ?? emailFallback).toString().toUpperCase();
+        final String roleLabel = dataUser?['role'] ?? 'Mahasiswa';
+        final String inisial = UserService.buatInisial(namaUser);
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF8F9FA),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF1E3A8A),
+            title: Text(_titles[_selectedIndex], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            iconTheme: const IconThemeData(color: Colors.white),
+            elevation: 0,
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 16.0),
+                child: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: Colors.red.shade700,
+                  child: Text(inisial, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Halo, Genius Siko',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A)),
-            ),
-            const SizedBox(height: 8),
-            const Text('NIM: 24208009 • Pendidikan Teknologi Informasi dan Komunikasi', style: TextStyle(color: Colors.grey)),
-            const SizedBox(height: 32),
-            
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: Colors.blue.shade100, width: 1),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
-                ],
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.qr_code_scanner, size: 60, color: Color(0xFF1E3A8A)),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Presensi Kelas Hari Ini',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Arahkan kamera ke QR Code yang ditampilkan oleh dosen di depan kelas.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey, fontSize: 14),
-                  ),
-                  const SizedBox(height: 24),
-                  
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const QrScannerScreen(),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.camera_alt_outlined),
-                      label: const Text('ABSEN SEKARANG', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1E3A8A),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                      ),
-                    ),
-                  )
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+          drawer: AppDrawer(
+            namaUser: namaUser,
+            inisial: inisial,
+            roleLabel: roleLabel,
+            selectedIndex: _selectedIndex,
+            onSelectTab: (index) => setState(() => _selectedIndex = index),
+            menuItems: [
+              DrawerMenuItem(icon: Icons.dashboard_rounded, title: 'Dashboard', index: 0),
+              DrawerMenuItem(icon: Icons.calendar_today_outlined, title: 'Jadwal Kuliah', index: 1),
+              DrawerMenuItem(icon: Icons.fact_check_outlined, title: 'Riwayat Absensi', index: 2),
+              DrawerMenuItem(icon: Icons.person_outline, title: 'Profil', index: 3),
+            ],
+          ),
+          body: _pages[_selectedIndex],
+          bottomNavigationBar: BottomNavigationBar(
+            currentIndex: _selectedIndex,
+            onTap: (index) => setState(() => _selectedIndex = index),
+            type: BottomNavigationBarType.fixed,
+            selectedItemColor: const Color(0xFF1E3A8A),
+            unselectedItemColor: Colors.grey,
+            items: const [
+              BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Dashboard'),
+              BottomNavigationBarItem(icon: Icon(Icons.calendar_month), label: 'Jadwal'),
+              BottomNavigationBarItem(icon: Icon(Icons.history), label: 'Absensi'),
+              BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
+            ],
+          ),
+        );
+      },
     );
   }
 }

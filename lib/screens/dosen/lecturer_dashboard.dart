@@ -1,93 +1,88 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../login_screen.dart';
-import 'active_session_screen.dart';
-import 'qr_generator_screen.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../shared/app_drawer.dart';
+import 'dosen_sesi_tab.dart';
+import 'dosen_monitoring_tab.dart';
+import 'dosen_izin_tab.dart';
+import 'dosen_riwayat_tab.dart';
 
-class LecturerDashboard extends StatelessWidget {
+class LecturerDashboard extends StatefulWidget {
   const LecturerDashboard({super.key});
+
+  @override
+  State<LecturerDashboard> createState() => _LecturerDashboardState();
+}
+
+class _LecturerDashboardState extends State<LecturerDashboard> {
+  int _selectedIndex = 0;
+
+  final List<Widget> _pages = const [
+    DosenSesiTab(),
+    DosenMonitoringTab(),
+    DosenIzinTab(),
+    DosenRiwayatTab(),
+  ];
+
+  final List<String> _titles = const [
+    'Kelola Sesi Kelas',
+    'Monitoring Kehadiran',
+    'Persetujuan Izin',
+    'Rekap & Laporan 16 Pertemuan',
+  ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E3A8A),
-        title: const Text('Beranda Dosen', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text(_titles[_selectedIndex], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.white),
-            tooltip: 'Keluar',
-            onPressed: () async {
-              await FirebaseAuth.instance.signOut();
-              if (context.mounted) {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (context) => const LoginScreen()),
-                  (Route<dynamic> route) => false,
-                );
-              }
-            },
-          ),
+      ),
+      drawer: AppDrawer(
+        namaUser: 'DOSEN PENGAMPU',
+        inisial: 'DS',
+        roleLabel: 'Dosen PTIK UNIMA',
+        selectedIndex: _selectedIndex,
+        onSelectTab: (index) => setState(() => _selectedIndex = index),
+        menuItems: [
+          DrawerMenuItem(icon: Icons.play_circle_outline, title: 'Kelola Sesi Kelas', index: 0),
+          DrawerMenuItem(icon: Icons.groups_outlined, title: 'Monitoring Kehadiran', index: 1),
+          DrawerMenuItem(icon: Icons.assignment_turned_in_outlined, title: 'Persetujuan Izin', index: 2),
+          DrawerMenuItem(icon: Icons.analytics_outlined, title: 'Rekap & Laporan', index: 3),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Halo, Pak Budi',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A)),
-            ),
-            const SizedBox(height: 8),
-            const Text('Pilih mata kuliah untuk membuka sesi presensi.', style: TextStyle(color: Colors.grey)),
-            const SizedBox(height: 24),
-            
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(15),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
-                ],
+      body: _pages[_selectedIndex],
+      bottomNavigationBar: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('pengajuan_izin')
+            .where('status_persetujuan', isEqualTo: 'Menunggu')
+            .snapshots(),
+        builder: (context, izinSnap) {
+          final int jumlahMenunggu = izinSnap.data?.docs.length ?? 0;
+
+          return BottomNavigationBar(
+            type: BottomNavigationBarType.fixed,
+            currentIndex: _selectedIndex,
+            onTap: (index) => setState(() => _selectedIndex = index),
+            selectedItemColor: const Color(0xFF1E3A8A),
+            unselectedItemColor: Colors.grey,
+            items: [
+              const BottomNavigationBarItem(icon: Icon(Icons.fingerprint), label: 'Sesi'),
+              const BottomNavigationBarItem(icon: Icon(Icons.groups), label: 'Hadir'),
+              BottomNavigationBarItem(
+                icon: Badge(
+                  isLabelVisible: jumlahMenunggu > 0,
+                  label: Text('$jumlahMenunggu'),
+                  child: const Icon(Icons.mail_outline),
+                ),
+                label: 'Izin',
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Pemrograman Perangkat Bergerak', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  const Text('PTI402 • 40 Mahasiswa', style: TextStyle(color: Colors.grey, fontSize: 14)),
-                  const SizedBox(height: 20),
-                  
-                  SizedBox(
-                    width: double.infinity,
-                    height: 45,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const QrGeneratorScreen(mataKuliah: 'Pemrograman Perangkat Bergerak'), 
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.add_circle_outline),
-                      label: const Text('BUKA SESI BARU', style: TextStyle(fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1E3A8A),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                      ),
-                    ),
-                  )
-                ],
-              ),
-            ),
-          ],
-        ),
+              const BottomNavigationBarItem(icon: Icon(Icons.table_chart_outlined), label: 'Rekap'),
+            ],
+          );
+        },
       ),
     );
   }

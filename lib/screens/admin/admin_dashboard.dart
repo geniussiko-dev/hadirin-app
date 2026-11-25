@@ -1,71 +1,91 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../login_screen.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../shared/app_drawer.dart';
+import 'admin_home_tab.dart';
+import 'admin_users_tab.dart';
+import 'admin_matkul_tab.dart';
+import 'admin_chat_tab.dart';
 
-class AdminDashboard extends StatelessWidget {
+class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
+
+  @override
+  State<AdminDashboard> createState() => _AdminDashboardState();
+}
+
+class _AdminDashboardState extends State<AdminDashboard> {
+  int _selectedIndex = 0;
+
+  final List<Widget> _pages = const [
+    AdminHomeTab(),
+    AdminUsersTab(),
+    AdminMatkulTab(),
+    AdminChatTab(),
+  ];
+
+  final List<String> _titles = const [
+    'Dasbor Admin PTIK',
+    'Manajemen Pengguna',
+    'Plotting Mata Kuliah',
+    'Pusat Bantuan & Laporan',
+  ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E3A8A),
-        title: const Text('Beranda Admin', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text(
+          _titles[_selectedIndex],
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.white),
-            tooltip: 'Keluar',
-            onPressed: () async {
-              await FirebaseAuth.instance.signOut();
-              if (context.mounted) {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (context) => const LoginScreen()),
-                  (Route<dynamic> route) => false,
-                );
-              }
-            },
-          ),
+      ),
+      drawer: AppDrawer(
+        namaUser: 'ADMINISTRATOR PTIK',
+        inisial: 'AD',
+        roleLabel: 'Admin Sistem HadirIn',
+        selectedIndex: _selectedIndex,
+        onSelectTab: (index) => setState(() => _selectedIndex = index),
+        menuItems: [
+          DrawerMenuItem(icon: Icons.dashboard_outlined, title: 'Dasbor & Geofencing', index: 0),
+          DrawerMenuItem(icon: Icons.people_outline, title: 'Manajemen Pengguna', index: 1),
+          DrawerMenuItem(icon: Icons.menu_book_outlined, title: 'Plotting Mata Kuliah', index: 2),
+          DrawerMenuItem(icon: Icons.support_agent_outlined, title: 'Chat Bantuan', index: 3),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Halo, Administrator',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A)),
-            ),
-            const SizedBox(height: 8),
-            const Text('Pantau dan kelola data sistem presensi secara menyeluruh.', style: TextStyle(color: Colors.grey)),
-            const SizedBox(height: 32),
-            
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: Colors.blue.shade100, width: 1),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
-                ],
+      body: _pages[_selectedIndex],
+      bottomNavigationBar: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('bantuan_chat')
+            .where('belum_dibaca_admin', isEqualTo: true)
+            .snapshots(),
+        builder: (context, chatSnap) {
+          final int jumlahPesanBaru = chatSnap.data?.docs.length ?? 0;
+
+          return BottomNavigationBar(
+            type: BottomNavigationBarType.fixed,
+            currentIndex: _selectedIndex,
+            onTap: (index) => setState(() => _selectedIndex = index),
+            selectedItemColor: const Color(0xFF1E3A8A),
+            unselectedItemColor: Colors.grey,
+            items: [
+              const BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Beranda'),
+              const BottomNavigationBarItem(icon: Icon(Icons.people), label: 'Pengguna'),
+              const BottomNavigationBarItem(icon: Icon(Icons.menu_book), label: 'Mata Kuliah'),
+              BottomNavigationBarItem(
+                icon: Badge(
+                  isLabelVisible: jumlahPesanBaru > 0,
+                  label: Text('$jumlahPesanBaru'),
+                  child: const Icon(Icons.support_agent_rounded),
+                ),
+                label: 'Bantuan',
               ),
-              child: const Column(
-                children: [
-                  Icon(Icons.admin_panel_settings, size: 60, color: Color(0xFF1E3A8A)),
-                  SizedBox(height: 16),
-                  Text('Manajemen Data', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  SizedBox(height: 8),
-                  Text('Fitur kelola Dosen, Mahasiswa, dan Mata Kuliah akan segera hadir.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 14)),
-                ],
-              ),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }

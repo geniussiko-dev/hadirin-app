@@ -1,32 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'firebase_options.dart'; // File hasil generate dari Langkah 2
-import 'screens/login_screen.dart'; // Sesuaikan path ini jika berbeda
+import 'firebase_options.dart';
+import 'services/location_service.dart';
+import 'screens/login_screen.dart';
 
 void main() async {
-  // 1. Wajib ditambahkan agar Flutter siap sebelum Firebase berjalan
-  WidgetsFlutterBinding.ensureInitialized(); 
-  
-  // 2. Inisialisasi Firebase
+  WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  
-  runApp(const MyApp());
+  await LocationService.inisialisasiIzinLokasi();
+  runApp(const HadirInApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class HadirInApp extends StatelessWidget {
+  const HadirInApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'HadirIn',
+      title: 'HadirIn PTIK',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        primaryColor: const Color(0xFF1E3A8A),
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF1E3A8A),
+          primary: const Color(0xFF1E3A8A),
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF4F6FA),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF1E3A8A),
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
       ),
-      home: const LoginScreen(), 
+      home: const LoginScreen(),
     );
   }
 }
