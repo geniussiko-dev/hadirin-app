@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -173,7 +174,7 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
         return;
       }
 
-      // 1c. Cek Anti-Titip Absen (1 HP = 1 Mahasiswa per sesi)
+      // 1c. Cek Anti-Titip Absen (1 Perangkat = 1 Mahasiswa per sesi)
       final String deviceId = await DeviceService.getUniqueDeviceId();
       final cekPerangkat = await FirebaseFirestore.instance
           .collection('presensi')
@@ -195,7 +196,7 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
               ],
             ),
             content: const Text(
-              'Perangkat HP ini sudah digunakan untuk presensi pada sesi ini.\n\n'
+              'Perangkat ini sudah digunakan untuk presensi pada sesi ini.\n\n'
               'Satu perangkat hanya berlaku untuk satu akun mahasiswa per sesi.',
             ),
             actions: [
@@ -220,34 +221,41 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
         return;
       }
 
-      // 3. Cek keamanan perangkat
-      final bool perangkatDidukung = await _auth.isDeviceSupported();
-      final List daftarBiometrik = await _auth.getAvailableBiometrics();
-      final bool punyaSidikJari = daftarBiometrik.isNotEmpty;
+      // 3. Verifikasi Biometrik (Android) atau Lolos Verifikasi Web/iOS Browser
+      bool terautentikasi = false;
+      String metodeVerifikasi = '';
 
-      if (!perangkatDidukung) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Aktifkan kunci layar (Sidik Jari / PIN / Pola) di pengaturan HP terlebih dahulu!'),
-            backgroundColor: Colors.red,
-          ),
+      if (kIsWeb) {
+        terautentikasi = true;
+        metodeVerifikasi = 'Token + GPS (Web/iOS)';
+      } else {
+        final bool perangkatDidukung = await _auth.isDeviceSupported();
+        final List daftarBiometrik = await _auth.getAvailableBiometrics();
+        final bool punyaSidikJari = daftarBiometrik.isNotEmpty;
+
+        if (!perangkatDidukung) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Aktifkan kunci layar (Sidik Jari / PIN / Pola) di pengaturan HP Anda terlebih dahulu!'),
+              backgroundColor: Colors.red,
+            ),
+          );
+          return;
+        }
+
+        terautentikasi = await _auth.authenticate(
+          localizedReason: punyaSidikJari
+              ? 'Tempelkan sidik jari Anda untuk absen $mataKuliah'
+              : 'Masukkan PIN / Pola layar HP Anda untuk absen $mataKuliah',
+          biometricOnly: false,
+          persistAcrossBackgrounding: true,
         );
-        return;
+        metodeVerifikasi = punyaSidikJari ? 'Token + Sidik Jari + GPS' : 'Token + PIN Layar + GPS';
       }
 
-      // 4. Autentikasi Biometrik / Kunci Layar
-      final bool terautentikasi = await _auth.authenticate(
-        localizedReason: punyaSidikJari
-            ? 'Tempelkan sidik jari Anda untuk absen $mataKuliah'
-            : 'Masukkan PIN / Pola layar HP Anda untuk absen $mataKuliah',
-        biometricOnly: false,
-        persistAcrossBackgrounding: true,
-      );
-
-      // 5. Simpan ke Cloud Firestore
+      // 4. Simpan ke Cloud Firestore
       if (terautentikasi) {
-        final String metodeVerifikasi = punyaSidikJari ? 'Token + Sidik Jari + GPS' : 'Token + PIN Layar + GPS';
         final String modeKelas = isDaring ? 'Daring' : 'Luring';
 
         await FirebaseFirestore.instance.collection('presensi').add({
@@ -410,7 +418,6 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
                     ),
                   ),
 
-                  // Lampiran wajib jika memilih Sakit
                   if (jenisIzin == 'Sakit') ...[
                     const SizedBox(height: 14),
                     const Text(
@@ -670,7 +677,6 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
               builder: (context, snapshot) {
                 final sesiDocs = snapshot.data?.docs ?? [];
 
-                // Daftar sesi aktif yang belum diisi hadir maupun izin oleh mahasiswa
                 final List daftarSesiBelumDiisi = [];
                 for (var doc in sesiDocs) {
                   final data = doc.data() as Map<String, dynamic>;

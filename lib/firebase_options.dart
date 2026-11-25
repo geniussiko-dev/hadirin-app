@@ -56,7 +56,6 @@ class DefaultFirebaseOptions {
     projectId: 'hadirin-app-a2388',
     storageBucket: 'hadirin-app-a2388.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyAd0kSF70YyRwXRGTwuW4zNYFTz8DDbQLs',
     appId: '1:995203343615:ios:a11e46a4c9c719ea30d8ca',
