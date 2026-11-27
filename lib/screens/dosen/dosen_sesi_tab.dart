@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../services/location_service.dart';
 
 class DosenSesiTab extends StatefulWidget {
   const DosenSesiTab({super.key});
@@ -19,6 +20,23 @@ class _DosenSesiTabState extends State<DosenSesiTab> {
   int _pertemuanKe = 1;
   String _modeKelas = 'Luring';
 
+  // Pengaturan Geofencing per Sesi Dosen
+  final TextEditingController _latController =
+      TextEditingController(text: LocationService.defaultLat.toString());
+  final TextEditingController _lngController =
+      TextEditingController(text: LocationService.defaultLng.toString());
+  final TextEditingController _radiusController = TextEditingController(text: '100');
+  bool _modeKetat = true;
+  bool _sedangAmbilLokasi = false;
+
+  @override
+  void dispose() {
+    _latController.dispose();
+    _lngController.dispose();
+    _radiusController.dispose();
+    super.dispose();
+  }
+
   String _labelPertemuan(int ke) {
     if (ke == 8) return 'Pertemuan 8 (UTS)';
     if (ke == 16) return 'Pertemuan 16 (UAS)';
@@ -31,11 +49,34 @@ class _DosenSesiTabState extends State<DosenSesiTab> {
     return 'Perkuliahan';
   }
 
-  // Generate 6 digit kode token acak unik untuk tiap MK & pertemuan
   String _generateTokenKelas() {
     final random = Random.secure();
     final int angka = 100000 + random.nextInt(900000);
     return angka.toString();
+  }
+
+  Future<void> _ambilTitikDosen() async {
+    setState(() => _sedangAmbilLokasi = true);
+    final HasilLokasi hasil = await LocationService.ambilLokasiDosen();
+    if (!mounted) return;
+    setState(() => _sedangAmbilLokasi = false);
+
+    if (hasil.valid) {
+      setState(() {
+        _latController.text = hasil.latitude.toStringAsFixed(6);
+        _lngController.text = hasil.longitude.toStringAsFixed(6);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Koordinat lokasi Anda berhasil diambil!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(hasil.pesan), backgroundColor: Colors.red),
+      );
+    }
   }
 
   Future<void> _bukaSesiPresensi() async {
@@ -45,6 +86,13 @@ class _DosenSesiTabState extends State<DosenSesiTab> {
       );
       return;
     }
+
+    double lat = double.tryParse(_latController.text.trim().replaceAll(',', '.')) ??
+        LocationService.defaultLat;
+    double lng = double.tryParse(_lngController.text.trim().replaceAll(',', '.')) ??
+        LocationService.defaultLng;
+    double radius = double.tryParse(_radiusController.text.trim()) ?? 100.0;
+    if (radius <= 0) radius = 100.0;
 
     final String kodeSesi = 'SESI_${DateTime.now().millisecondsSinceEpoch}';
     final String emailDosen = FirebaseAuth.instance.currentUser?.email ?? '';
@@ -60,6 +108,10 @@ class _DosenSesiTabState extends State<DosenSesiTab> {
       'jenis_pertemuan': _jenisPertemuan(_pertemuanKe),
       'mode_kelas': _modeKelas,
       'token_kelas': tokenKelas,
+      'latitude': lat,
+      'longitude': lng,
+      'radius_meter': radius,
+      'mode_ketat': _modeKetat,
       'status': 'aktif',
       'waktu_buka': FieldValue.serverTimestamp(),
     });
@@ -238,7 +290,125 @@ class _DosenSesiTabState extends State<DosenSesiTab> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+
+                // Pengaturan Geofencing Lokasi Kelas (Khusus Luring)
+                if (_modeKelas == 'Luring') ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.grey.shade300),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(Icons.my_location_rounded, size: 18, color: Color(0xFF1E3A8A)),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Geofencing Radius Kelas',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            TextButton.icon(
+                              onPressed: _sedangAmbilLokasi ? null : _ambilTitikDosen,
+                              icon: _sedangAmbilLokasi
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.gps_fixed_rounded, size: 16),
+                              label: Text(
+                                _sedangAmbilLokasi ? 'Mencari...' : 'Titik Saya',
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _latController,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                                style: const TextStyle(fontSize: 12.5),
+                                decoration: const InputDecoration(
+                                  labelText: 'Latitude Kelas',
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(),
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _lngController,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                                style: const TextStyle(fontSize: 12.5),
+                                decoration: const InputDecoration(
+                                  labelText: 'Longitude Kelas',
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(),
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _radiusController,
+                          keyboardType: TextInputType.number,
+                          style: const TextStyle(fontSize: 12.5),
+                          decoration: const InputDecoration(
+                            labelText: 'Radius Toleransi (Meter)',
+                            suffixText: 'meter',
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          activeColor: const Color(0xFF1E3A8A),
+                          title: const Text(
+                            'Mode Ketat Geofencing',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                          ),
+                          subtitle: Text(
+                            _modeKetat
+                                ? 'Aktif: Tolak presensi jika mahasiswa di luar radius'
+                                : 'Nonaktif: Tetap izinkan absen meski di luar radius',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          value: _modeKetat,
+                          onChanged: (val) => setState(() => _modeKetat = val),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
@@ -300,6 +470,8 @@ class _DosenSesiTabState extends State<DosenSesiTab> {
                   final String jenis = d['jenis_pertemuan'] ?? 'Perkuliahan';
                   final String mode = d['mode_kelas'] ?? 'Luring';
                   final String tokenKelas = (d['token_kelas'] ?? '------').toString();
+                  final num radiusSesi = d['radius_meter'] ?? 100;
+                  final bool ketatSesi = d['mode_ketat'] ?? true;
 
                   return Card(
                     margin: const EdgeInsets.only(bottom: 12),
@@ -321,7 +493,9 @@ class _DosenSesiTabState extends State<DosenSesiTab> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      'Pertemuan ke-$ke ($jenis)',
+                                      mode == 'Luring'
+                                          ? 'Pertemuan ke-$ke ($jenis) • Radius ${radiusSesi.round()}m (${ketatSesi ? "Ketat" : "Longgar"})'
+                                          : 'Pertemuan ke-$ke ($jenis)',
                                       style: const TextStyle(fontSize: 12, color: Colors.grey),
                                     ),
                                   ],
@@ -339,7 +513,6 @@ class _DosenSesiTabState extends State<DosenSesiTab> {
                           ),
                           const Divider(height: 22),
 
-                          // Kotak Token Kelas Eksklusif Dosen
                           Container(
                             width: double.infinity,
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

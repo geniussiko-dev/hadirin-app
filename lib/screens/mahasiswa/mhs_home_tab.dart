@@ -29,6 +29,10 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
     required String jenisPertemuan,
     required bool isDaring,
     required String tokenAsli,
+    double? targetLat,
+    double? targetLng,
+    double? radiusMeter,
+    bool modeKetat = true,
   }) async {
     if (_sedangProsesAbsen) return;
 
@@ -118,6 +122,10 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
         jenisPertemuan: jenisPertemuan,
         isDaring: isDaring,
         tokenTerverifikasi: tokenController.text.trim(),
+        targetLat: targetLat,
+        targetLng: targetLng,
+        radiusMeter: radiusMeter,
+        modeKetat: modeKetat,
       );
     }
   }
@@ -129,6 +137,10 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
     required String jenisPertemuan,
     required bool isDaring,
     required String tokenTerverifikasi,
+    double? targetLat,
+    double? targetLng,
+    double? radiusMeter,
+    bool modeKetat = true,
   }) async {
     if (_sedangProsesAbsen) return;
     setState(() => _sedangProsesAbsen = true);
@@ -267,8 +279,14 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
         return;
       }
 
-      // 2. Verifikasi Lokasi GPS
-      final HasilLokasi lokasi = await LocationService.cekLokasiKampus(isDaring: isDaring);
+      // 2. Verifikasi Lokasi GPS terhadap titik koordinat sesi Dosen
+      final HasilLokasi lokasi = await LocationService.cekLokasiKampus(
+        isDaring: isDaring,
+        targetLat: targetLat,
+        targetLng: targetLng,
+        radiusMeter: radiusMeter,
+        modeKetat: modeKetat,
+      );
       if (!lokasi.valid) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -869,6 +887,10 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
                             final String modeKelas = data['mode_kelas'] ?? 'Luring';
                             final String tokenAsli = (data['token_kelas'] ?? '').toString();
                             final bool isDaring = modeKelas == 'Daring';
+                            final double? targetLat = (data['latitude'] as num?)?.toDouble();
+                            final double? targetLng = (data['longitude'] as num?)?.toDouble();
+                            final double? radiusMeter = (data['radius_meter'] as num?)?.toDouble();
+                            final bool modeKetat = (data['mode_ketat'] as bool?) ?? true;
 
                             final bool sudahAbsenSesiIni = sesiSudahAbsen.contains(kodeSesi);
                             final String? infoIzinSesi = sesiSudahIzin[kodeSesi];
@@ -1028,6 +1050,10 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
                                                         jenisPertemuan: jenisPertemuan,
                                                         isDaring: isDaring,
                                                         tokenAsli: tokenAsli,
+                                                        targetLat: targetLat,
+                                                        targetLng: targetLng,
+                                                        radiusMeter: radiusMeter,
+                                                        modeKetat: modeKetat,
                                                       ),
                                               icon: Icon(
                                                 Icons.vpn_key_rounded,

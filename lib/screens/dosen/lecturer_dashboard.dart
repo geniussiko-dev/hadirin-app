@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../shared/app_drawer.dart';
 import 'dosen_sesi_tab.dart';
@@ -32,6 +33,8 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    final String emailDosen = FirebaseAuth.instance.currentUser?.email?.toLowerCase() ?? '';
+
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
@@ -56,31 +59,49 @@ class _LecturerDashboardState extends State<LecturerDashboard> {
       body: _pages[_selectedIndex],
       bottomNavigationBar: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
-            .collection('pengajuan_izin')
-            .where('status_persetujuan', isEqualTo: 'Menunggu')
+            .collection('mata_kuliah')
+            .where('email_dosen', isEqualTo: emailDosen)
             .snapshots(),
-        builder: (context, izinSnap) {
-          final int jumlahMenunggu = izinSnap.data?.docs.length ?? 0;
+        builder: (context, mkSnap) {
+          final List<String> matkulDosen = (mkSnap.data?.docs ?? [])
+              .map((d) => (d.data() as Map<String, dynamic>)['nama_matkul'].toString())
+              .toList();
 
-          return BottomNavigationBar(
-            type: BottomNavigationBarType.fixed,
-            currentIndex: _selectedIndex,
-            onTap: (index) => setState(() => _selectedIndex = index),
-            selectedItemColor: const Color(0xFF1E3A8A),
-            unselectedItemColor: Colors.grey,
-            items: [
-              const BottomNavigationBarItem(icon: Icon(Icons.fingerprint), label: 'Sesi'),
-              const BottomNavigationBarItem(icon: Icon(Icons.groups), label: 'Hadir'),
-              BottomNavigationBarItem(
-                icon: Badge(
-                  isLabelVisible: jumlahMenunggu > 0,
-                  label: Text('$jumlahMenunggu'),
-                  child: const Icon(Icons.mail_outline),
-                ),
-                label: 'Izin',
-              ),
-              const BottomNavigationBarItem(icon: Icon(Icons.table_chart_outlined), label: 'Rekap'),
-            ],
+          return StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection('pengajuan_izin')
+                .where('status_persetujuan', isEqualTo: 'Menunggu')
+                .snapshots(),
+            builder: (context, izinSnap) {
+              final semuaMenunggu = izinSnap.data?.docs ?? [];
+              final int jumlahMenunggu = matkulDosen.isEmpty
+                  ? semuaMenunggu.length
+                  : semuaMenunggu.where((doc) {
+                      final d = doc.data() as Map<String, dynamic>;
+                      return matkulDosen.contains(d['mata_kuliah']);
+                    }).length;
+
+              return BottomNavigationBar(
+                type: BottomNavigationBarType.fixed,
+                currentIndex: _selectedIndex,
+                onTap: (index) => setState(() => _selectedIndex = index),
+                selectedItemColor: const Color(0xFF1E3A8A),
+                unselectedItemColor: Colors.grey,
+                items: [
+                  const BottomNavigationBarItem(icon: Icon(Icons.fingerprint), label: 'Sesi'),
+                  const BottomNavigationBarItem(icon: Icon(Icons.groups), label: 'Hadir'),
+                  BottomNavigationBarItem(
+                    icon: Badge(
+                      isLabelVisible: jumlahMenunggu > 0,
+                      label: Text('$jumlahMenunggu'),
+                      child: const Icon(Icons.mail_outline),
+                    ),
+                    label: 'Izin',
+                  ),
+                  const BottomNavigationBarItem(icon: Icon(Icons.table_chart_outlined), label: 'Rekap'),
+                ],
+              );
+            },
           );
         },
       ),
