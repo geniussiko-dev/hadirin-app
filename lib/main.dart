@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
-import 'services/location_service.dart';
 import 'screens/login_screen.dart';
 
 void main() async {
@@ -9,7 +8,6 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  await LocationService.inisialisasiIzinLokasi();
   runApp(const HadirInApp());
 }
 
@@ -27,7 +25,7 @@ class HadirInApp extends StatelessWidget {
           seedColor: const Color(0xFF1E3A8A),
           primary: const Color(0xFF1E3A8A),
         ),
-        scaffoldBackgroundColor: const Color(0xFFF4F6FA),
+        scaffoldBackgroundColor: const Color(0xFFF3F4F6),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF1E3A8A),
           foregroundColor: Colors.white,

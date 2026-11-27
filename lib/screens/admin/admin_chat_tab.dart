@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../shared/help_chat_screen.dart';
 
 class AdminChatTab extends StatefulWidget {
   const AdminChatTab({super.key});
@@ -10,179 +9,192 @@ class AdminChatTab extends StatefulWidget {
 }
 
 class _AdminChatTabState extends State<AdminChatTab> {
-  String _filterRole = 'Semua';
+  void _balasLaporan(String docId, Map<String, dynamic> data) {
+    final TextEditingController balasanController = TextEditingController(
+      text: (data['balasan_admin'] ?? '').toString(),
+    );
+    String statusDipilih = (data['status'] ?? 'Diproses').toString();
 
-  String _formatWaktu(Timestamp? ts) {
-    if (ts == null) return '';
-    final dt = ts.toDate();
-    return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')} '
-        '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text(
+            'Tanggapi Laporan / Bantuan',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Pengirim: ${data['nama'] ?? data['email'] ?? '-'}',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  (data['pesan'] ?? data['keluhan'] ?? '-').toString(),
+                  style: const TextStyle(fontSize: 13, color: Colors.black87),
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  initialValue: ['Menunggu', 'Diproses', 'Selesai'].contains(statusDipilih)
+                      ? statusDipilih
+                      : 'Diproses',
+                  decoration: InputDecoration(
+                    labelText: 'Status Laporan',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'Menunggu', child: Text('Menunggu')),
+                    DropdownMenuItem(value: 'Diproses', child: Text('Diproses')),
+                    DropdownMenuItem(value: 'Selesai', child: Text('Selesai')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setDialogState(() => statusDipilih = val);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: balasanController,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: 'Balasan Admin',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1E3A8A),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () async {
+                await FirebaseFirestore.instance
+                    .collection('laporan_bantuan')
+                    .doc(docId)
+                    .update({
+                  'status': statusDipilih,
+                  'balasan_admin': balasanController.text.trim(),
+                  'updated_at': FieldValue.serverTimestamp(),
+                });
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Tanggapan berhasil disimpan!'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                }
+              },
+              child: const Text('Kirim Balasan'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        // Filter Peran Pengirim
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          color: Colors.white,
-          child: Row(
-            children: ['Semua', 'Mahasiswa', 'Dosen'].map((role) {
-              final bool selected = _filterRole == role;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(
-                    role,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: selected ? Colors.white : Colors.black87,
-                    ),
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('laporan_bantuan')
+          .orderBy('created_at', descending: true)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final docs = snapshot.data?.docs ?? [];
+        if (docs.isEmpty) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.support_agent_rounded, size: 56, color: Colors.grey),
+                  SizedBox(height: 12),
+                  Text(
+                    'Belum Ada Laporan Masuk',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.grey),
                   ),
-                  selected: selected,
-                  selectedColor: const Color(0xFF1E3A8A),
-                  onSelected: (_) => setState(() => _filterRole = role),
+                  SizedBox(height: 4),
+                  Text(
+                    'Laporan kendala atau permintaan reset perangkat dari mahasiswa/dosen akan tampil di sini.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, color: Colors.grey),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: docs.length,
+          itemBuilder: (context, index) {
+            final doc = docs[index];
+            final data = doc.data() as Map<String, dynamic>;
+            final String status = (data['status'] ?? 'Menunggu').toString();
+            final Color badgeColor = status == 'Selesai'
+                ? Colors.green
+                : status == 'Diproses'
+                    ? Colors.blue
+                    : Colors.orange;
+
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xFF1E3A8A).withValues(alpha: 0.12),
+                  child: const Icon(Icons.help_outline_rounded, color: Color(0xFF1E3A8A)),
                 ),
-              );
-            }).toList(),
-          ),
-        ),
-
-        // Daftar Tiket Chat Masuk
-        Expanded(
-          child: StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('bantuan_chat')
-                .orderBy('waktu_update', descending: true)
-                .snapshots(),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-
-              final docs = snapshot.data?.docs ?? [];
-              final filteredDocs = _filterRole == 'Semua'
-                  ? docs
-                  : docs.where((d) {
-                      final data = d.data() as Map<String, dynamic>;
-                      return (data['role_user'] ?? '') == _filterRole;
-                    }).toList();
-
-              if (filteredDocs.isEmpty) {
-                return const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.support_agent_rounded, size: 64, color: Colors.grey),
-                      SizedBox(height: 12),
-                      Text(
-                        'Belum ada pesan kendala masuk.',
-                        style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
-                      ),
-                    ],
+                title: Text(
+                  (data['judul'] ?? data['nama'] ?? 'Laporan Pengguna').toString(),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                subtitle: Text(
+                  (data['pesan'] ?? data['keluhan'] ?? '-').toString(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                trailing: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                );
-              }
-
-              return ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: filteredDocs.length,
-                itemBuilder: (context, index) {
-                  final doc = filteredDocs[index];
-                  final data = doc.data() as Map<String, dynamic>;
-                  final String emailUser = data['email_user'] ?? doc.id;
-                  final String namaUser = data['nama_user'] ?? emailUser;
-                  final String roleUser = data['role_user'] ?? 'Mahasiswa';
-                  final String pesanTerakhir = data['pesan_terakhir'] ?? '-';
-                  final bool belumDibaca = data['belum_dibaca_admin'] ?? false;
-                  final Timestamp? waktuTs = data['waktu_update'] as Timestamp?;
-
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: belumDibaca
-                          ? const BorderSide(color: Color(0xFF2563EB), width: 1.5)
-                          : BorderSide.none,
+                  child: Text(
+                    status,
+                    style: TextStyle(
+                      color: badgeColor,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
                     ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                      leading: CircleAvatar(
-                        backgroundColor:
-                            roleUser == 'Dosen' ? Colors.indigo : const Color(0xFF1E3A8A),
-                        child: Icon(
-                          roleUser == 'Dosen' ? Icons.school : Icons.person,
-                          color: Colors.white,
-                        ),
-                      ),
-                      title: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              namaUser,
-                              style: TextStyle(
-                                fontWeight: belumDibaca ? FontWeight.w900 : FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Text(
-                            _formatWaktu(waktuTs),
-                            style: const TextStyle(fontSize: 11, color: Colors.grey),
-                          ),
-                        ],
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 2),
-                          Text(
-                            '$roleUser • $emailUser',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF1E3A8A)),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            pesanTerakhir,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: belumDibaca ? FontWeight.bold : FontWeight.normal,
-                              color: belumDibaca ? Colors.black87 : Colors.grey.shade700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      trailing: belumDibaca
-                          ? const CircleAvatar(
-                              radius: 6,
-                              backgroundColor: Colors.red,
-                            )
-                          : const Icon(Icons.chevron_right, color: Colors.grey),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => HelpChatScreen(
-                              targetEmailUser: emailUser,
-                              targetNamaUser: namaUser,
-                              targetRoleUser: roleUser,
-                              isAdminView: true,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-        ),
-      ],
+                  ),
+                ),
+                onTap: () => _balasLaporan(doc.id, data),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

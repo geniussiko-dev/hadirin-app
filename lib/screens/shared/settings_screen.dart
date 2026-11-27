@@ -8,7 +8,8 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String email = FirebaseAuth.instance.currentUser?.email ?? '-';
+    final User? currentUser = FirebaseAuth.instance.currentUser;
+    final String emailUser = currentUser?.email ?? '-';
 
     final List<String> timPengembang = const [
       'Wulan Montolalu (24208005)',
@@ -18,53 +19,59 @@ class SettingsScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: const Color(0xFFF3F4F6),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E3A8A),
+        backgroundColor: const Color(0xFF0F2557),
+        foregroundColor: Colors.white,
+        elevation: 0,
         title: const Text(
           'Informasi & Profil',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
-        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. KARTU INFORMASI PROFIL PENGGUNA
+            // 1. Kartu Profil Pengguna
             StreamBuilder<DocumentSnapshot>(
               stream: UserService.streamProfilUser(),
               builder: (context, snapshot) {
                 final data = snapshot.data?.data() as Map<String, dynamic>?;
-                final String nama = data?['nama'] ??
-                    (email.contains('admin') ? 'ADMINISTRATOR PTIK' : 'PENGGUNA HADIRIN');
-                final String role = data?['role'] ?? (email.contains('admin') ? 'Admin' : 'Mahasiswa');
-                final String nim = data?['nim'] ?? '-';
-                final String nip = data?['nip'] ?? '-';
-                final String semester = data?['semester'] ?? '-';
-                final String prodi =
-                    data?['prodi'] ?? 'Pendidikan Teknologi Informasi & Komunikasi';
+                final String nama = (data?['nama'] ?? 'Pengguna HadirIn').toString();
+                final String role = (data?['role'] ?? 'Pengguna').toString().toUpperCase();
+                final String nim = (data?['nim'] ?? '').toString();
+                final String nip = (data?['nip'] ?? '').toString();
+                final String semester = (data?['semester'] ?? '').toString();
 
                 return Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: Colors.grey.shade200),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.04),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
                           CircleAvatar(
-                            radius: 30,
+                            radius: 28,
                             backgroundColor: const Color(0xFF1E3A8A),
                             child: Text(
                               nama.isNotEmpty ? nama[0].toUpperCase() : 'H',
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 24,
+                                fontSize: 22,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -74,125 +81,174 @@ class SettingsScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF1E3A8A).withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    role.toUpperCase(),
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF1E3A8A),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
                                 Text(
                                   nama,
                                   style: const TextStyle(
+                                    fontSize: 17,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 16,
+                                    color: Color(0xFF111827),
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  email,
-                                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                  emailUser,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.grey,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1E3A8A).withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              role,
+                              style: const TextStyle(
+                                color: Color(0xFF1E3A8A),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
-                      const Divider(height: 26),
-                      if (role == 'Mahasiswa') ...[
-                        _buildInfoBaris('NIM', nim),
-                        const SizedBox(height: 8),
-                        _buildInfoBaris('Semester', semester),
-                        const SizedBox(height: 8),
-                      ] else if (role == 'Dosen') ...[
-                        _buildInfoBaris('NIP', nip),
+                      const SizedBox(height: 16),
+                      const Divider(height: 1),
+                      const SizedBox(height: 14),
+                      if (nim.isNotEmpty) ...[
+                        _buildInfoRow('NIM', nim),
                         const SizedBox(height: 8),
                       ],
-                      _buildInfoBaris('Program Studi', prodi),
+                      if (nip.isNotEmpty) ...[
+                        _buildInfoRow('NIP', nip),
+                        const SizedBox(height: 8),
+                      ],
+                      if (semester.isNotEmpty) ...[
+                        _buildInfoRow('Semester', 'Semester $semester'),
+                        const SizedBox(height: 8),
+                      ],
+                      _buildInfoRow(
+                        'Program Studi',
+                        'Pendidikan Teknologi Informasi & Komunikasi',
+                      ),
                     ],
                   ),
                 );
               },
             ),
+
             const SizedBox(height: 18),
 
-            // 2. KARTU TENTANG APLIKASI & TIM PENGEMBANG
+            // 2. Kartu Tentang Aplikasi HadirIn & Tim Pengembang
             Container(
+              width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.grey.shade200),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Row(
                     children: [
-                      Icon(Icons.info_outline_rounded, color: Color(0xFF1E3A8A), size: 24),
-                      SizedBox(width: 10),
+                      Icon(
+                        Icons.info_outline_rounded,
+                        color: Color(0xFF1E3A8A),
+                        size: 22,
+                      ),
+                      SizedBox(width: 8),
                       Text(
                         'Tentang Aplikasi HadirIn',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF111827),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   const Text(
                     'HadirIn adalah sistem presensi akademik berbasis mobile yang mengintegrasikan autentikasi biometrik, geofencing GPS dinamis, serta penguncian identitas perangkat untuk mencegah praktik titip absen.',
-                    style: TextStyle(fontSize: 12.5, color: Colors.black87, height: 1.45),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.black87,
+                      height: 1.5,
+                    ),
                   ),
-                  const Divider(height: 24),
-                  _buildInfoBaris('Versi Aplikasi', 'v1.0.0 (Build 2026)'),
+                  const SizedBox(height: 16),
+                  _buildInfoRow('Versi Aplikasi', 'v1.0.0 (Build 2026)'),
                   const SizedBox(height: 8),
-                  _buildInfoBaris('Program Studi', 'Pendidikan TIK (PTIK)'),
+                  _buildInfoRow('Program Studi', 'Pendidikan TIK (PTIK)'),
                   const SizedBox(height: 8),
-                  _buildInfoBaris('Institusi', 'Fakultas Teknik • UNIMA'),
-                  const Divider(height: 24),
+                  _buildInfoRow('Institusi', 'Fakultas Teknik • UNIMA'),
+                  const SizedBox(height: 14),
+                  const Divider(height: 1),
+                  const SizedBox(height: 14),
                   const Text(
                     'Tim Pengembang',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF1E3A8A),
                     ),
                   ),
                   const SizedBox(height: 10),
                   ...timPengembang.map(
-                    (anggota) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade200),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.person_outline_rounded, color: Color(0xFF1E3A8A), size: 19),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                anggota,
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    (anggota) => Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF9FAFB),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.person_outline_rounded,
+                            size: 18,
+                            color: Color(0xFF1E3A8A),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              anggota,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF111827),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  const Divider(height: 1),
+                  const SizedBox(height: 14),
+                  _buildInfoRow('Mata Kuliah', 'Pemrograman Perangkat Bergerak'),
                 ],
               ),
             ),
@@ -202,18 +258,25 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoBaris(String label, String nilai) {
+  Widget _buildInfoRow(String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-        const SizedBox(width: 12),
-        Expanded(
+        Text(
+          label,
+          style: const TextStyle(fontSize: 13, color: Colors.grey),
+        ),
+        const SizedBox(width: 16),
+        Flexible(
           child: Text(
-            nilai,
-            textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF111827),
+            ),
           ),
         ),
       ],

@@ -135,6 +135,7 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
 
     try {
       final String emailMahasiswa = _currentUser?.email ?? 'mahasiswa@unima.ac.id';
+      final String uidMahasiswa = _currentUser?.uid ?? '';
 
       // 1a. Cek duplikat kehadiran pada sesi yang sama
       final cekDuplikat = await FirebaseFirestore.instance
@@ -174,8 +175,63 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
         return;
       }
 
-      // 1c. Cek Anti-Titip Absen (1 Perangkat = 1 Mahasiswa per sesi)
+      // Ambil Hardware Fingerprint / ID Perangkat
       final String deviceId = await DeviceService.getUniqueDeviceId();
+
+      // 1c. Account-to-Device Binding (1 Akun Mahasiswa Terikat pada 1 Perangkat Tetap)
+      bool perluSimpanDeviceBaru = false;
+      if (uidMahasiswa.isNotEmpty) {
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uidMahasiswa)
+            .get();
+
+        final String registeredDeviceId =
+            (userDoc.data()?['registered_device_id'] ?? '').toString();
+
+        if (registeredDeviceId.isNotEmpty && registeredDeviceId != deviceId) {
+          if (!mounted) return;
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+              title: const Row(
+                children: [
+                  Icon(Icons.devices_other_rounded, color: Colors.red, size: 28),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Perangkat Tidak Sesuai',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                    ),
+                  ),
+                ],
+              ),
+              content: const Text(
+                'Akun Anda sudah terikat pada perangkat lain yang digunakan saat presensi sebelumnya.\n\n'
+                'Presensi melalui perangkat teman tidak diizinkan. Jika Anda baru saja mengganti HP atau browser utama, hubungi Dosen/Admin untuk reset perangkat.',
+              ),
+              actions: [
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1E3A8A),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Mengerti'),
+                ),
+              ],
+            ),
+          );
+          return;
+        }
+
+        if (registeredDeviceId.isEmpty) {
+          perluSimpanDeviceBaru = true;
+        }
+      }
+
+      // 1d. Cek Anti-Titip Absen per Sesi (1 Perangkat = 1 Mahasiswa per sesi)
       final cekPerangkat = await FirebaseFirestore.instance
           .collection('presensi')
           .where('kode_sesi', isEqualTo: kodeSesi)
@@ -221,13 +277,13 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
         return;
       }
 
-      // 3. Verifikasi Biometrik (Android) atau Lolos Verifikasi Web/iOS Browser
+      // 3. Verifikasi Biometrik (APK Android) atau Hardware Fingerprint + GPS (Web/iOS Browser)
       bool terautentikasi = false;
       String metodeVerifikasi = '';
 
       if (kIsWeb) {
         terautentikasi = true;
-        metodeVerifikasi = 'Token + GPS (Web/iOS)';
+        metodeVerifikasi = 'Token + Device Lock + GPS (Web)';
       } else {
         final bool perangkatDidukung = await _auth.isDeviceSupported();
         final List daftarBiometrik = await _auth.getAvailableBiometrics();
@@ -254,7 +310,7 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
         metodeVerifikasi = punyaSidikJari ? 'Token + Sidik Jari + GPS' : 'Token + PIN Layar + GPS';
       }
 
-      // 4. Simpan ke Cloud Firestore
+      // 4. Simpan ke Cloud Firestore & Ikat Perangkat ke Akun Mahasiswa
       if (terautentikasi) {
         final String modeKelas = isDaring ? 'Daring' : 'Luring';
 
@@ -275,6 +331,15 @@ class _MhsHomeTabState extends State<MhsHomeTab> {
           'jarak_meter': lokasi.jarakMeter.round(),
           'keterangan_lokasi': lokasi.pesan,
         });
+
+        // Daftarkan perangkat ini secara permanen ke akun mahasiswa pada presensi pertama
+        if (perluSimpanDeviceBaru && uidMahasiswa.isNotEmpty) {
+          await FirebaseFirestore.instance.collection('users').doc(uidMahasiswa).set({
+            'registered_device_id': deviceId,
+            'registered_device_platform': kIsWeb ? 'web' : 'android',
+            'registered_device_updated_at': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
 
         if (!mounted) return;
         showDialog(

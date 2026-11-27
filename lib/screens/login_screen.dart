@@ -57,7 +57,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     setState(() => _isLoading = true);
 
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
+      final UserCredential cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
@@ -66,14 +66,25 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
           .collection('users')
           .doc(email)
           .get();
-      final String roleFirestore = docUser.data()?['role'] ?? '';
+      String roleFirestore = (docUser.data()?['role'] ?? '').toString();
+
+      // Cek juga berdasarkan UID jika akun baru dibuat lewat Admin panel
+      if (roleFirestore.isEmpty && cred.user != null) {
+        final docByUid = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(cred.user!.uid)
+            .get();
+        roleFirestore = (docByUid.data()?['role'] ?? '').toString();
+      }
+
+      final String roleLower = roleFirestore.toLowerCase();
 
       if (!mounted) return;
 
       Widget tujuanDashboard;
-      if (email.contains('admin') || roleFirestore == 'Admin') {
+      if (email.contains('admin') || roleLower == 'admin') {
         tujuanDashboard = const AdminDashboard();
-      } else if (roleFirestore == 'Dosen' || email.contains('dosen')) {
+      } else if (roleLower == 'dosen' || email.contains('dosen')) {
         tujuanDashboard = const LecturerDashboard();
       } else {
         tujuanDashboard = const StudentDashboard();
@@ -126,6 +137,138 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     }
   }
 
+  void _tampilkanDialogLupaSandi() {
+    final TextEditingController resetEmailController =
+        TextEditingController(text: _emailController.text.trim());
+    bool sedangMengirim = false;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.lock_reset_rounded, color: Color(0xFF1E3A8A), size: 26),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Lupa Kata Sandi',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Masukkan email institusi yang terdaftar. Tautan untuk mengatur ulang kata sandi akan dikirim ke email Anda.',
+                style: TextStyle(fontSize: 13, color: Colors.black87, height: 1.4),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: resetEmailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: 'Email Institusi',
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  prefixIcon: const Icon(
+                    Icons.alternate_email_rounded,
+                    color: Color(0xFF1E3A8A),
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: sedangMengirim ? null : () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1E3A8A),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: sedangMengirim
+                  ? null
+                  : () async {
+                      final String targetEmail = resetEmailController.text.trim().toLowerCase();
+                      if (targetEmail.isEmpty || !targetEmail.contains('@')) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: const Text('Masukkan format email yang valid!'),
+                            backgroundColor: Colors.red.shade700,
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+
+                      setDialogState(() => sedangMengirim = true);
+                      try {
+                        await FirebaseAuth.instance.sendPasswordResetEmail(email: targetEmail);
+                        if (context.mounted) {
+                          Navigator.pop(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Tautan reset kata sandi telah dikirim ke $targetEmail. Cek Kotak Masuk atau folder Spam.',
+                              ),
+                              backgroundColor: Colors.green.shade700,
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          );
+                        }
+                      } on FirebaseAuthException catch (e) {
+                        setDialogState(() => sedangMengirim = false);
+                        String pesan = 'Gagal mengirim tautan reset kata sandi.';
+                        if (e.code == 'user-not-found') {
+                          pesan = 'Email tidak terdaftar di sistem.';
+                        } else if (e.code == 'invalid-email') {
+                          pesan = 'Format email tidak valid.';
+                        }
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(pesan),
+                              backgroundColor: Colors.red.shade700,
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: Text(sedangMengirim ? 'Mengirim...' : 'Kirim Tautan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _animController.dispose();
@@ -175,20 +318,40 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                           children: [
                             const Spacer(flex: 2),
 
-                            // 1. Logo & Judul Brand di Area Biru
+                            // 1. Logo dari Asset & Judul Brand di Area Biru
                             Container(
-                              padding: const EdgeInsets.all(18),
+                              width: 84,
+                              height: 84,
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.14),
                                 borderRadius: BorderRadius.circular(22),
                                 border: Border.all(
-                                  color: Colors.white.withOpacity(0.25),
+                                  color: Colors.white.withOpacity(0.28),
+                                  width: 1.5,
                                 ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.22),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
                               ),
-                              child: const Icon(
-                                Icons.fingerprint_rounded,
-                                size: 48,
-                                color: Colors.white,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(20.5),
+                                child: Image.asset(
+                                  'assets/images/hadirin-logo.png',
+                                  width: 84,
+                                  height: 84,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) => Container(
+                                    color: Colors.white.withOpacity(0.14),
+                                    child: const Icon(
+                                      Icons.fingerprint_rounded,
+                                      size: 48,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 14),
@@ -343,7 +506,29 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(height: 28),
+
+                                      // Tombol Lupa Kata Sandi
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton(
+                                          onPressed: _isLoading ? null : _tampilkanDialogLupaSandi,
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                              vertical: 6,
+                                            ),
+                                          ),
+                                          child: const Text(
+                                            'Lupa Kata Sandi?',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF2563EB),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
 
                                       // Tombol Masuk
                                       SizedBox(
